@@ -101,7 +101,7 @@ class Mover{constructor(o){Object.assign(this,{v:40*U,turn:.4,margin:150*U,alt:1
   step(dt){this.t+=dt;this.nt-=dt;const m=this.margin,lo=this.land?30*U:X0?X0+(this.L||150*U)*.6+70*U+this.v/this.turn*.6:-m,hi=this.land?X0-WV.reach*U-70*U:W+m,out=this.x<lo||this.x>hi||this.y<-m||this.y>H+m;
     if(out&&!this.ret){this.th=Math.atan2(H*rnd(.25,.75)-this.y,(this.land?rnd(60*U,X0-200*U):X0+(W-X0)*rnd(.35,.75))-this.x);this.nt=rnd(5,9);this.ret=true}if(!out)this.ret=false;
     if(this.nt<0){this.nt=rnd(3,9);this.th=this.h+rnd(-1.1,1.1)}
-    const d=((this.th-this.h+Math.PI)%TAU+TAU)%TAU-Math.PI;this.h+=Math.sign(d)*Math.min(Math.abs(d),this.turn*dt);
+    const d=((this.th-this.h+Math.PI)%TAU+TAU)%TAU-Math.PI,tr=this.turn*(out&&X0?3:1),dh=Math.sign(d)*Math.min(Math.abs(d),tr*dt);this.h+=dh;this.bend=(this.bend||0)+(dh/(this.turn*dt||1)-(this.bend||0))*Math.min(1,dt*2);
     this.x+=Math.cos(this.h)*this.v*dt;this.y+=Math.sin(this.h)*this.v*dt}
   place(c,sh){c.save();c.translate(this.x+(sh?this.alt*SHX:0),this.y+(sh?this.alt*SHY:0));c.rotate(this.h)}}
 
@@ -133,16 +133,18 @@ function drawTurtle(c,t,sh){const L=t.L,fl=Math.sin(t.t*1.7),skin=sh?SH:'#86a35f
   c.fillStyle='#1a1d12';for(const s of[1,-1]){c.beginPath();c.arc(L*.63,s*L*.06,L*.014,0,TAU);c.fill()}
   c.restore()}
 
-function drawShark(c,k,sh){const L=k.L,N=18,P=[];k.place(c,sh);
-  for(let i=0;i<=N;i++){const s=i/N;P.push([L*(.5-s),Math.pow(s,1.4)*Math.sin(k.t*3.2-s*5)*L*.075,L*.082*Math.pow(Math.sin(Math.PI*Math.pow(s,.5)),.8)*(1-s*.55)+L*.004])}
-  const col=sh?SH:'#5f7786';c.fillStyle=col;
-  for(const s of[1,-1]){const p=P[5];c.beginPath();c.moveTo(p[0]+L*.05,p[1]+s*p[2]*.7);c.quadraticCurveTo(p[0]-L*.02,p[1]+s*L*.16,p[0]-L*.13,p[1]+s*L*.2);c.lineTo(p[0]-L*.07,p[1]+s*p[2]*.7);c.fill();
-    const q=P[12];c.beginPath();c.moveTo(q[0]+L*.02,q[1]+s*q[2]*.6);c.lineTo(q[0]-L*.06,q[1]+s*L*.065);c.lineTo(q[0]-L*.04,q[1]+s*q[2]*.6);c.fill()}
-  c.beginPath();c.moveTo(P[0][0],P[0][1]);for(let i=1;i<=N;i++)c.lineTo(P[i][0],P[i][1]+P[i][2]);for(let i=N;i>=1;i--)c.lineTo(P[i][0],P[i][1]-P[i][2]);c.closePath();c.fill();
-  const a=P[N],b=P[N-2],ta=Math.atan2(a[1]-b[1],a[0]-b[0]);c.beginPath();c.ellipse(a[0]+Math.cos(ta)*L*.06,a[1]+Math.sin(ta)*L*.06,L*.085,L*.012,ta,0,TAU);c.fill();
-  if(!sh){c.strokeStyle='rgba(200,220,230,.35)';c.lineWidth=L*.02;c.lineCap='round';c.beginPath();for(let i=1;i<N-3;i++)c.lineTo(P[i][0],P[i][1]);c.stroke();
-    c.fillStyle='#33434e';c.beginPath();c.ellipse(P[7][0],P[7][1],L*.055,L*.011,0,0,TAU);c.fill();
-    c.fillStyle='#0c1014';for(const s of[1,-1]){c.beginPath();c.arc(P[1][0],P[1][1]+s*P[1][2]*.9,L*.008,0,TAU);c.fill()}}
+function drawShark(c,k,sh){const L=k.L,N=22,P=[],bd=Math.max(-1,Math.min(1,k.bend||0));k.place(c,sh);
+  for(let i=0;i<=N;i++){const s=i/N;P.push([L*(.5-s),L*((.012+.125*Math.pow(s,1.6))*Math.sin(k.t*3.6-s*4.6)+bd*.2*s*s),L*.082*Math.pow(Math.sin(Math.PI*Math.pow(s,.5)),.8)*(1-s*.55)+L*.004])}
+  for(let i=0;i<=N;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(N,i+1)],tx=a[0]-b[0],ty=a[1]-b[1],l=Math.hypot(tx,ty)||1;P[i][3]=-ty/l;P[i][4]=tx/l}
+  const pt=(i,s,m)=>[P[i][0]+P[i][3]*P[i][2]*s*m,P[i][1]+P[i][4]*P[i][2]*s*m],fin=(i,s,f,o,m)=>[P[i][0]-L*f+P[i][3]*L*o*s,P[i][1]+P[i][4]*L*o*s];
+  const col=sh?SH:'#5f7786',sw=Math.sin(k.t*3.6-1.2)*.03;c.fillStyle=col;
+  for(const s of[1,-1]){let p=pt(5,s,.7),q=fin(5,s,.02,.16+sw*s),r=fin(5,s,.13,.2+sw*s),e=pt(7,s,.7);c.beginPath();c.moveTo(p[0]+L*.05,p[1]);c.quadraticCurveTo(q[0],q[1],r[0],r[1]);c.lineTo(e[0],e[1]);c.fill();
+    p=pt(14,s,.6);q=fin(14,s,.06,.065);e=pt(15,s,.6);c.beginPath();c.moveTo(p[0]+L*.02,p[1]);c.lineTo(q[0],q[1]);c.lineTo(e[0],e[1]);c.fill()}
+  c.beginPath();c.moveTo(P[0][0],P[0][1]);for(let i=1;i<=N;i++){const q=pt(i,1,1);c.lineTo(q[0],q[1])}for(let i=N;i>=1;i--){const q=pt(i,-1,1);c.lineTo(q[0],q[1])}c.closePath();c.fill();
+  const a=P[N],b=P[N-2],ta=Math.atan2(a[1]-b[1],a[0]-b[0])+Math.cos(k.t*3.6-4.6)*.35;c.beginPath();c.ellipse(a[0]+Math.cos(ta)*L*.06,a[1]+Math.sin(ta)*L*.06,L*.085,L*.012,ta,0,TAU);c.fill();
+  if(!sh){c.strokeStyle='rgba(200,220,230,.35)';c.lineWidth=L*.02;c.lineCap='round';c.lineJoin='round';c.beginPath();for(let i=1;i<N-4;i++)c.lineTo(P[i][0],P[i][1]);c.stroke();
+    c.fillStyle='#33434e';c.beginPath();c.ellipse(P[9][0],P[9][1],L*.055,L*.011,Math.atan2(-P[9][3],P[9][4])+Math.PI,0,TAU);c.fill();
+    c.fillStyle='#0c1014';for(const s of[1,-1]){const q=pt(1,s,.9);c.beginPath();c.arc(q[0],q[1],L*.008,0,TAU);c.fill()}}
   c.restore()}
 
 function drawJelly(c,j,sh){const r=j.L*(1+.09*Math.sin(j.t*1.6));c.save();c.translate(j.x+(sh?20*U*SHX:0),j.y+(sh?20*U*SHY:0));
@@ -167,9 +169,9 @@ class School{constructor(n,size,col,back){this.lead=new Mover({v:42*U,turn:.5,ma
         const d=Math.sqrt(d2);if(d<S){ax-=dx/d*(S-d)*9;ay-=dy/d*(S-d)*9}}
       if(n){ax+=(cx/n-a.x)*.5+(mx/n-a.vx)*1.3;ay+=(cy/n-a.y)*.5+(my/n-a.vy)*1.3}
       for(const p of pred){const dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy)||1,pr=p.L*.8+70*U;if(d<pr){ax+=dx/d*(pr-d)*16;ay+=dy/d*(pr-d)*16}}
-      if(X0&&a.x<X0+80*U)ax+=(X0+80*U-a.x)*30;
+      if(X0&&a.x<X0+190*U)ax+=(X0+190*U-a.x)*40;
       a.vx+=ax*dt;a.vy+=ay*dt;let sp=Math.hypot(a.vx,a.vy)||1;const tgt=Math.min(170*U,Math.max(48*U,sp+(62*U-sp)*dt*1.2));a.vx*=tgt/sp;a.vy*=tgt/sp;
-      a.x+=a.vx*dt;a.y+=a.vy*dt;a.ph+=dt*(7+tgt/U*.08)}}
+      a.x+=a.vx*dt;a.y+=a.vy*dt;if(X0&&a.x<X0+120*U){a.x=X0+120*U;a.vx=Math.abs(a.vx)}a.ph+=dt*(7+tgt/U*.08)}}
   draw(c,sh){const l=this.size;for(const f of this.f){const w=Math.sin(f.ph)*l*.14;c.save();c.translate(f.x+(sh?13*U*SHX:0),f.y+(sh?13*U*SHY:0));c.rotate(Math.atan2(f.vy,f.vx));
       c.fillStyle=sh?SH:this.col;c.beginPath();c.ellipse(0,0,l*.5,l*.17,0,0,TAU);c.fill();c.beginPath();c.moveTo(-l*.38,0);c.lineTo(-l*.8,l*.2+w);c.lineTo(-l*.8,-l*.2+w);c.closePath();c.fill();
       if(!sh){c.fillStyle=this.back;c.beginPath();c.ellipse(l*.04,0,l*.34,l*.065,0,0,TAU);c.fill()}c.restore()}}}
