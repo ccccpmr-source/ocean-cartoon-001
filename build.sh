@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 APP="$HOME/Applications/海洋 卡通風格001.app"
-pkill -f "MacOS/Ocean001" 2>/dev/null || true
+pkill -x Ocean001 2>/dev/null || true
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 cp ocean.html "$APP/Contents/Resources/ocean.html"

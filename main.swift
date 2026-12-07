@@ -40,9 +40,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         // 測試用：--variant N --snapshot 路徑，拍一張畫面後結束
         if let p = arg("--snapshot") {
+            if args.contains("--click") {  // 測試用：模擬在畫面中間點一下
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) {
+                    (self.windows.first?.contentView as? WKWebView)?
+                        .evaluateJavaScript("ripple(innerWidth*.55,innerHeight*.5)", completionHandler: nil)
+                }
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.snapshot(p) }
             return
         }
+        // 桌布視窗不接收滑鼠，所以用全域監看取得點擊位置，轉給動畫畫漣漪
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in self?.ripple() }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "🐟"
         let m = NSMenu()
@@ -114,6 +122,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.setFrame(s.frame, display: true)
             w.orderFront(nil)
             windows.append(w)
+        }
+    }
+
+    func ripple() {
+        let p = NSEvent.mouseLocation
+        for w in windows where w.frame.contains(p) {
+            let js = "window.ripple&&ripple(\(p.x - w.frame.minX),\(w.frame.maxY - p.y))"
+            (w.contentView as? WKWebView)?.evaluateJavaScript(js, completionHandler: nil)
         }
     }
 
