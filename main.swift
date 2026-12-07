@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var windows: [NSWindow] = []
     var status: NSStatusItem!
     var loginItem: NSMenuItem!
+    var hourlyItem: NSMenuItem!
+    var hourly: Timer?
     var varItems: [NSMenuItem] = []
     let args = CommandLine.arguments
     func arg(_ k: String) -> String? {
@@ -50,7 +52,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         // 桌布視窗不接收滑鼠，所以用全域監看取得點擊位置，轉給動畫畫漣漪
-        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in self?.ripple() }
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] e in
+            switch e.type {
+            case .leftMouseDown: self?.mouse("ripple", andGrab: true)
+            case .leftMouseDragged: self?.mouse("dragTo")
+            default: self?.js("window.drop&&drop()")
+            }
+        }
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "🐟"
         let m = NSMenu()
@@ -72,6 +80,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem = NSMenuItem(title: "登入時自動啟動", action: #selector(toggleLogin), keyEquivalent: "")
         loginItem.target = self
         m.addItem(loginItem)
+        hourlyItem = NSMenuItem(title: "每小時自動換版本", action: #selector(toggleHourly), keyEquivalent: "")
+        hourlyItem.target = self
+        m.addItem(hourlyItem)
+        hourly = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in self?.rotate() }
+        hourly?.tolerance = 60
         m.addItem(.separator())
         m.addItem(NSMenuItem(title: "關閉桌布", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
         status.menu = m
@@ -83,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func refresh() {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        hourlyItem.state = UserDefaults.standard.bool(forKey: "hourlyOff") ? .off : .on
         let v = variant
         for it in varItems { it.state = it.tag == v ? .on : .off }
     }
@@ -90,6 +104,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func pick(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.tag, forKey: "variant")
         build()
+        refresh()
+    }
+
+    /// 每小時換成另一個隨機版本（選單可關）
+    func rotate() {
+        if UserDefaults.standard.bool(forKey: "hourlyOff") { return }
+        var n = Int.random(in: 1...20)
+        while n == variant { n = Int.random(in: 1...20) }
+        UserDefaults.standard.set(n, forKey: "variant")
+        build()
+        refresh()
+    }
+
+    @objc func toggleHourly() {
+        UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: "hourlyOff"), forKey: "hourlyOff")
         refresh()
     }
 
@@ -125,11 +154,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func ripple() {
+    func js(_ code: String) {
+        for w in windows { (w.contentView as? WKWebView)?.evaluateJavaScript(code, completionHandler: nil) }
+    }
+
+    /// 游標位置上面是否蓋著一般的應用程式視窗（蓋著就不算點在桌布上）
+    func coveredByAppWindow(_ p: NSPoint) -> Bool {
+        guard let primary = NSScreen.screens.first,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
+        let q = CGPoint(x: p.x, y: primary.frame.maxY - p.y)
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  ((info[kCGWindowAlpha as String] as? Double) ?? 1) > 0.01,
+                  let b = info[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: b) else { continue }
+            if r.contains(q) { return true }
+        }
+        return false
+    }
+
+    /// 把滑鼠位置換成頁面座標後呼叫動畫裡的函式；按下時若點在別的視窗上就略過
+    func mouse(_ fn: String, andGrab: Bool = false) {
         let p = NSEvent.mouseLocation
+        if andGrab && coveredByAppWindow(p) { return }
         for w in windows where w.frame.contains(p) {
-            let js = "window.ripple&&ripple(\(p.x - w.frame.minX),\(w.frame.maxY - p.y))"
-            (w.contentView as? WKWebView)?.evaluateJavaScript(js, completionHandler: nil)
+            let xy = "\(p.x - w.frame.minX),\(w.frame.maxY - p.y)"
+            let code = andGrab ? "window.ripple&&(ripple(\(xy)),grab(\(xy)))" : "window.\(fn)&&\(fn)(\(xy))"
+            (w.contentView as? WKWebView)?.evaluateJavaScript(code, completionHandler: nil)
         }
     }
 
