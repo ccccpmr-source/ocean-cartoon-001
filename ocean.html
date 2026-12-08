@@ -12,7 +12,7 @@ const [SCENE,TOD,WLV]=VARS[VN-1],BEACH=SCENE=='beach';
 const WV=[{ca:.45,cs:.4,ring:.12,sw:0,reach:16},{ca:1,cs:1,ring:.45,sw:.35,reach:48},{ca:1.5,cs:1.9,ring:.9,sw:1,reach:105}][WLV];
 const [SHX,SHY,SHA]={day:[.7,1,.3],dawn:[2.4,.9,.26],dusk:[-2.4,.9,.28],night:[.4,.6,.2]}[TOD];
 let X0=0;const ZS=.9;
-let W,H,U,DPR,bg,shc,shx,caus=[],grass=[],rays=[],schools=[],turtles=[],sharks=[],orca,jellies=[],crabs=[],lobsters=[],stars=[],sail,mola,eel,snake,whale,pod,dolphins=[],octo,inks=[],flyers=[],rings=[],T=0;
+let W,H,U,DPR,bg,shc,shx,caus=[],grass=[],rays=[],schools=[],turtles=[],sharks=[],orca,jellies=[],crabs=[],lobsters=[],stars=[],sail,mola,eel,snake,whale,pod,dolphins=[],sails=[],sq,squids=[],flyers=[],rings=[],T=0;
 
 function blob(c,x,y,r,n=9,j=.3){const p=[];for(let i=0;i<n;i++){const a=i/n*TAU,rr=r*(1-j+R()*j*2);p.push([x+Math.cos(a)*rr,y+Math.sin(a)*rr])}
   c.beginPath();for(let i=0;i<=n;i++){const a=p[i%n],b=p[(i+1)%n],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;i?c.quadraticCurveTo(a[0],a[1],mx,my):c.moveTo(mx,my)}c.closePath()}
@@ -85,8 +85,11 @@ function swell(c){if(!WV.sw)return;const D=Math.hypot(W,H),sp=(BEACH?240:320)*U,
 function tint(c){if(TOD=='day')return;c.globalCompositeOperation='multiply';const g=c.createLinearGradient(0,0,W,H*.4);
   if(TOD=='dawn'){g.addColorStop(0,'#ffe0cf');g.addColorStop(1,'#e6e3fa')}else if(TOD=='dusk'){g.addColorStop(0,'#cdb0de');g.addColorStop(1,'#ffc097')}else{g.addColorStop(0,'#5068bd');g.addColorStop(1,'#3a4e9c')}
   c.fillStyle=g;c.fillRect(0,0,W,H);c.globalCompositeOperation='source-over'}
-function glow(c){if(TOD=='day')return;c.globalCompositeOperation='lighter';const [x,y,col]=TOD=='dawn'?[0,0,'255,190,120']:TOD=='dusk'?[W,0,'255,130,50']:[W*.7,H*.3,'170,200,255'];
-  const r=TOD=='night'?W*.28*(1+.03*Math.sin(T)):W*.8,g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},.32)`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(0,0,W,H);c.globalCompositeOperation='source-over'}
+// 光暈：整片放射漸層每幀重畫非常耗處理器，改成先畫在小畫布、每幀只放大貼上
+let glowC=null;
+function glow(c){if(TOD=='day')return;if(!glowC||glowC.W!=W||glowC.H!=H){glowC=document.createElement('canvas');glowC.W=W;glowC.H=H;glowC.width=Math.ceil(W/6);glowC.height=Math.ceil(H/6);const q=glowC.getContext('2d');q.scale(1/6,1/6);
+    const [x,y,col]=TOD=='dawn'?[0,0,'255,190,120']:TOD=='dusk'?[W,0,'255,130,50']:[W*.7,H*.3,'170,200,255'],r=TOD=='night'?W*.28:W*.8,g=q.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},.32)`);g.addColorStop(1,`rgba(${col},0)`);q.fillStyle=g;q.fillRect(0,0,W,H)}
+  c.globalCompositeOperation='lighter';c.globalAlpha=TOD=='night'?.9+.1*Math.sin(T):1;c.imageSmoothingQuality='high';c.drawImage(glowC,0,0,W,H);c.globalAlpha=1;c.globalCompositeOperation='source-over'}
 
 /* ---------- 水面光紋 ---------- */
 function causTile(n){const S=256,t=document.createElement('canvas');t.width=t.height=S;const c=t.getContext('2d'),im=c.createImageData(S,S),P=[];
@@ -98,7 +101,7 @@ function causTile(n){const S=256,t=document.createElement('canvas');t.width=t.he
 
 /* ---------- 游動 ---------- */
 class Mover{constructor(o){Object.assign(this,{v:40*U,turn:.4,margin:150*U,alt:16*U},o);if(this.L)this.L*=ZS;this.v0=this.v;this.x=this.land?rnd(40*U,X0-180*U):rnd(X0?X0+420*U:0,W);this.y=rnd(0,H);this.h=rnd(0,TAU);this.th=this.h;this.t=rnd(0,100);this.nt=0;this.ret=false}
-  step(dt){if(this.v0)this.v+=((this.vt||this.v0)-this.v)*Math.min(1,dt*.7);this.t+=dt*(this.v0?.4+.6*this.v/this.v0:1);this.nt-=dt;const m=this.margin,lo=this.land?30*U:X0?X0+(this.L||150*U)*.6+70*U+this.v/this.turn*.6:-m,hi=this.land?X0-WV.reach*U-70*U:W+m,out=this.x<lo||this.x>hi||this.y<-m||this.y>H+m;
+  step(dt){if(this.held){this.t+=dt*2.2;this.h+=Math.sin(this.t*3)*dt*.5;return}if(this.v0)this.v+=((this.vt||this.v0)-this.v)*Math.min(1,dt*.7);this.t+=dt*(this.v0?.4+.6*this.v/this.v0:1);this.nt-=dt;const m=this.margin,lo=this.land?30*U:X0?X0+(this.L||150*U)*.6+70*U+this.v/this.turn*.6:-m,hi=this.land?X0-WV.reach*U-70*U:W+m,out=this.x<lo||this.x>hi||this.y<-m||this.y>H+m;
     if(out&&!this.ret){this.th=Math.atan2(H*rnd(.25,.75)-this.y,(this.land?rnd(60*U,X0-200*U):X0+(W-X0)*rnd(.35,.75))-this.x);this.nt=rnd(5,9);this.ret=true}if(!out)this.ret=false;
     if(this.nt<0){this.nt=rnd(2.5,8);this.th=this.h+rnd(-1.3,1.3);this.vt=this.v0*rnd(.55,1.65)}
     const d=((this.th-this.h+Math.PI)%TAU+TAU)%TAU-Math.PI,tr=this.turn*(out&&X0?3:1),wd=Math.max(-tr,Math.min(tr,d*1.5));this.w=(this.w||0)+(wd-(this.w||0))*Math.min(1,dt*(out&&X0?4:1.6));this.h+=this.w*dt;this.bend=(this.bend||0)+(this.w/this.turn-(this.bend||0))*Math.min(1,dt*3);
@@ -255,18 +258,19 @@ function drawDolphin(c,o,sh){const L=o.L,N=16,bd=Math.max(-1,Math.min(1,o.bend||
     c.beginPath();c.arc(P[3][0],P[3][1],L*.009,0,TAU);c.fill();
     c.fillStyle='#0c1014';for(const d of[1,-1]){const q=sidePt(P,2,d*.85);c.beginPath();c.arc(q[0],q[1],L*.008,0,TAU);c.fill()}}
   c.restore()}
-// 章魚：八隻腳各自捲動；噴墨逃走時腳收攏拖在後面
-function drawOcto(c,o){const s=o.L,j=o.jet||0;c.save();c.translate(o.x,o.y);c.rotate(o.h);c.lineCap='round';c.lineJoin='round';
-  for(let i=0;i<8;i++){const a0=(i+.5)/8*TAU;let ang=a0+(Math.PI-a0)*j+(i-3.5)*.1*j,x=Math.cos(ang)*s*.26,y=Math.sin(ang)*s*.26;
-    for(let q=1;q<=9;q++){ang+=Math.sin(o.t*1.4+i*1.9-q*.55)*.33*(1-j*.75);const nx=x+Math.cos(ang)*s*.15,ny=y+Math.sin(ang)*s*.15;c.strokeStyle=q%2?'#c9502e':'#b8431f';c.lineWidth=s*(.15-q*.014);c.beginPath();c.moveTo(x,y);c.lineTo(nx,ny);c.stroke();x=nx;y=ny}}
-  const pu=1+.05*Math.sin(o.t*2.2);c.fillStyle='#c9502e';c.beginPath();c.ellipse(s*.42,0,s*.5*(1+j*.15),s*.36*pu*(1-j*.15),0,0,TAU);c.fill();
-  c.fillStyle='#d9643c';c.beginPath();c.ellipse(0,0,s*.34,s*.32,0,0,TAU);c.fill();
-  c.fillStyle='rgba(255,205,170,.5)';for(const[x,y,r]of[[.5,.1,.06],[.62,-.12,.05],[.35,-.16,.045],[.3,.2,.04],[.72,.08,.04]]){c.beginPath();c.arc(s*x,s*y,s*r,0,TAU);c.fill()}
-  for(const d of[1,-1]){c.fillStyle='#f6ecd2';c.beginPath();c.arc(s*.04,d*s*.2,s*.075,0,TAU);c.fill();c.fillStyle='#16100c';c.beginPath();c.ellipse(s*.04,d*s*.2,s*.022,s*.055,0,0,TAU);c.fill()}
+// 魷魚：尖端朝前一縮一放地游，觸手拖在後面
+function drawSquid(c,o,sh){const L=o.L,pu=Math.sin(o.t*3.2),w=L*(.13-.02*pu);o.place(c,sh);c.lineCap='round';c.lineJoin='round';
+  c.strokeStyle=sh?SH:'#e9b9ad';for(let i=0;i<8;i++){const d=(i-3.5)/3.5,len=L*(i==2||i==5?.62:.36);c.lineWidth=L*(i==2||i==5?.018:.026);c.beginPath();c.moveTo(-L*.2,d*w*.6);
+    c.quadraticCurveTo(-L*.2-len*.5,d*w*(1.1+.5*pu)+Math.sin(o.t*4+i)*L*.03,-L*.2-len,d*w*(.5+.6*pu)+Math.sin(o.t*3+i*2)*L*.05);c.stroke()}
+  c.fillStyle=sh?SH:'#f3cfc4';
+  c.beginPath();c.moveTo(L*.5,0);c.quadraticCurveTo(L*.34,L*.26,L*.14,L*.02);c.lineTo(L*.14,-L*.02);c.quadraticCurveTo(L*.34,-L*.26,L*.5,0);c.fill();
+  c.beginPath();c.moveTo(L*.5,0);c.quadraticCurveTo(L*.2,w*1.25,-L*.18,w);c.quadraticCurveTo(-L*.26,0,-L*.18,-w);c.quadraticCurveTo(L*.2,-w*1.25,L*.5,0);c.fill();
+  if(!sh){c.fillStyle='rgba(196,84,70,.5)';for(let i=0;i<9;i++){c.beginPath();c.arc(L*(.34-i*.055),((i*37)%7/7-.5)*w*1.1,L*.014,0,TAU);c.fill()}
+    for(const d of[1,-1]){c.fillStyle='#fff';c.beginPath();c.arc(-L*.15,d*w*.78,L*.034,0,TAU);c.fill();c.fillStyle='#15121c';c.beginPath();c.arc(-L*.155,d*w*.8,L*.018,0,TAU);c.fill()}}
   c.restore()}
 // 飛魚：躍出水面滑翔一小段，沿路點出水花
-function spawnFlyer(){const h=X0?rnd(-1.1,1.1):rnd(0,TAU);flyers.push({x:X0?X0+rnd(300*U,(W-X0)*.5):rnd(.15,.85)*W,y:rnd(.2,.8)*H,h,a:0,n:0});const f=flyers[flyers.length-1];rings.push({x:f.x,y:f.y,a:0,m:95*U,k:1})}
-function drawFlyer(c,f){const hg=Math.sin(Math.PI*Math.min(1,f.a)),l=40*U*ZS*(1+.3*hg);
+function spawnFlyer(){const h=X0?rnd(-1.1,1.1):rnd(0,TAU),x0=X0?X0+rnd(300*U,(W-X0)*.5):rnd(.15,.85)*W,y0=rnd(.2,.8)*H,n=3+Math.floor(R()*6);for(let i=0;i<n;i++)flyers.push({x:x0+rnd(-80,80)*U,y:y0+rnd(-80,80)*U,h:h+rnd(-.12,.12),a:-R()*.45,n:0})}
+function drawFlyer(c,f){if(f.a<0)return;const hg=Math.sin(Math.PI*Math.min(1,f.a)),l=40*U*ZS*(1+.3*hg);
   c.save();c.translate(f.x+hg*46*U*SHX,f.y+hg*46*U*SHY);c.rotate(f.h);c.globalAlpha=.22;c.fillStyle=SH;c.beginPath();c.ellipse(0,0,l*.5,l*.3,0,0,TAU);c.fill();c.restore();
   c.save();c.translate(f.x,f.y);c.rotate(f.h);c.globalAlpha=1;
   c.fillStyle='rgba(210,235,255,.85)';for(const d of[1,-1]){c.beginPath();c.moveTo(l*.2,d*l*.08);c.lineTo(-l*.12,d*l*(.2+.42*hg));c.lineTo(-l*.3,d*l*(.14+.2*hg));c.lineTo(-l*.05,d*l*.08);c.fill()}
@@ -300,7 +304,7 @@ function drawMola(c,k,sh){const L=k.L,f=Math.sin(k.t*6);k.place(c,sh);const col=
   c.restore()}
 
 class School{constructor(n,size,col,back,slim){this.slim=slim;this.lead=new Mover({v:42*U,turn:.5,margin:-140*U});this.size=size*U*ZS;this.col=col;this.back=back;this.f=[];
-    for(let i=0;i<n;i++)this.f.push({x:this.lead.x+rnd(-90,90)*U,y:this.lead.y+rnd(-90,90)*U,vx:rnd(-30,30)*U,vy:rnd(-30,30)*U,ph:R()*TAU,sc:rnd(.82,1.18)})}
+    n=Math.max(3,Math.round(n*rnd(.45,1.45)));for(let i=0;i<n;i++)this.f.push({x:this.lead.x+rnd(-90,90)*U,y:this.lead.y+rnd(-90,90)*U,vx:rnd(-30,30)*U,vy:rnd(-30,30)*U,ph:R()*TAU,sc:rnd(.82,1.18)})}
   step(dt,pred){this.lead.step(dt);const F=this.f,R2=(70*U)**2,S=this.size*1.7,L=this.lead;
     for(const a of F){let ax=(L.x-a.x)*.4,ay=(L.y-a.y)*.4,cx=0,cy=0,mx=0,my=0,n=0;
       for(const b of F){if(a===b)continue;const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2>R2||d2==0)continue;cx+=b.x;cy+=b.y;mx+=b.vx;my+=b.vy;n++;
@@ -323,7 +327,7 @@ function init(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerH
     new Mover({L:133*U,wide:.6,tail:1.25,flap:1.5,v:26*U,turn:.3,alt:12*U,col:'#a8875a',light:'#c9a877',dark:'#6e5637',spot:'#2f8fe8',spots:mkSpots(22,.012,.024)}),
     new Mover({L:88*U,wide:.6,tail:1.2,flap:2,v:52*U,turn:.4,alt:10*U,col:'#b99668',light:'#d6b88a',dark:'#7a6040',spot:'#2f8fe8',spots:mkSpots(16,.012,.024)}),
     new Mover({L:175*U,wide:.9,tail:.95,flap:1.05,v:42*U,turn:.22,alt:34*U,margin:380*U,manta:true,col:'#243444',light:'#33485c',dark:'#131d27',spot:'rgba(0,0,0,0)',spots:[]})];
-  schools=[new School(46,14,'#dbeef7','#4a7d9a'),new School(34,22,'#ffd447','#b8860b'),new School(28,18,'#ff8f4a','#a8431a'),new School(20,28,'#7fd4e8','#1f5f86'),new School(7,50,'#cdd9e2','#2c4f7c',true)];
+  schools=[()=>new School(46,14,'#dbeef7','#4a7d9a'),()=>new School(34,22,'#ffd447','#b8860b'),()=>new School(28,18,'#ff8f4a','#a8431a'),()=>new School(20,28,'#7fd4e8','#1f5f86')].sort(()=>R()-.5).slice(0,2).map(f=>f());schools.push(new School(7,50,'#cdd9e2','#2c4f7c',true));
   turtles=[new Mover({L:135*U,v:23*U,turn:.25,alt:26*U})];
   sharks=[new Mover({L:260*U,v:72*U,turn:.3,alt:38*U,margin:600*U,wd:1.3,col:'#66727c',fin:'#3b454d'}),new Mover({L:205*U,v:46*U,turn:.34,alt:30*U,margin:650*U,hammer:true,col:'#7c776a',fin:'#4a463d'}),new Mover({L:175*U,v:22*U,turn:.3,alt:14*U,margin:320*U,nurse:true,wd:1.12,col:'#a58a62',fin:'#7a6444'})];
   orca=new Mover({L:330*U,v:108*U,surge:.22,beat:4.4,turn:.2,alt:44*U,margin:320*U});
@@ -333,39 +337,37 @@ function init(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerH
   sail=new Mover({L:215*U,v:120*U,surge:.12,beat:5,turn:.3,alt:34*U,margin:520*U});mola=new Mover({L:150*U,v:9*U,turn:.12,alt:22*U,margin:240*U});eel=new Mover({L:210*U,v:19*U,turn:.45,alt:9*U,margin:260*U});snake=new Mover({L:170*U,v:33*U,turn:.6,alt:24*U,margin:300*U,snake:true});
   lobsters=[];for(let i=0;i<2;i++){const k=new Mover({L:rnd(34,44)*U,v:0,turn:.7,margin:-70*U,spd:15*U});k.moving=false;k.mt=rnd(1,4);lobsters.push(k)}
   whale=new Mover({L:520*U,v:17*U,turn:.1,alt:50*U,margin:560*U});
-  pod=new Mover({v:135*U,surge:.15,beat:6,turn:.35,margin:520*U});pod.trail=[];dolphins=[0,1,2].map(i=>({L:185*U*ZS,alt:30*U,t:R()*9,x:pod.x,y:pod.y,h:pod.h,bend:0,off:[0,58,-52][i]*U,place:Mover.prototype.place}));
-  octo=new Mover({L:46*U,v:8*U,turn:1.2,margin:-90*U});octo.ink=rnd(8,20);octo.jet=0;inks=[];flyers=[];
+  pod=new Mover({v:135*U,surge:.15,beat:6,turn:.35,margin:520*U});pod.trail=[];dolphins=[0,1,2].map(i=>({L:185*U*ZS,alt:30*U,t:R()*9,x:pod.x,y:pod.y,h:pod.h,bend:0,lag:i*17,off:[0,58,-52][i]*U,place:Mover.prototype.place}));
+  sail.trail=[];sails=[];for(let i=0,n=2+Math.floor(R()*3);i<n;i++)sails.push({L:sail.L*rnd(.82,1),alt:34*U,t:R()*9,x:sail.x,y:sail.y,h:sail.h,bend:0,lag:(i+1)*15,off:(i%2?1:-1)*(46+i*16)*U,place:Mover.prototype.place});
+  sq=new Mover({v:46*U,surge:.55,beat:3.2,turn:.5,margin:160*U});sq.trail=[];squids=[];for(let i=0,n=2+Math.floor(R()*4);i<n;i++)squids.push({L:rnd(58,76)*U*ZS,alt:20*U,t:R()*9,x:sq.x,y:sq.y,h:sq.h,bend:0,lag:i*11,off:[0,40,-36,70,-64][i]*U,place:Mover.prototype.place});
+  flyers=[];
   rings=[]}
 
 function frame(dt){T+=dt;
   for(const r of rays)r.step(dt);for(const t of turtles)t.step(dt);for(const k of sharks)k.step(dt);orca.step(dt);sail.step(dt);mola.step(dt);eel.step(dt);snake.step(dt);whale.step(dt);pod.step(dt);
-  pod.trail.push({x:pod.x,y:pod.y,h:pod.h,bend:pod.bend||0});if(pod.trail.length>80)pod.trail.shift();
-  dolphins.forEach((d,i)=>{const q=pod.trail[Math.max(0,pod.trail.length-1-i*17)];d.x=q.x-Math.sin(q.h)*d.off;d.y=q.y+Math.cos(q.h)*d.off;d.h=q.h;d.bend=q.bend;d.t+=dt});
-  octo.step(dt);octo.ink-=dt;if(octo.ink<0){octo.ink=rnd(18,36);inks.push({x:octo.x,y:octo.y,a:0,s:R()*9});octo.v=300*U;octo.th=octo.h+rnd(-.5,.5);octo.nt=3}
-  octo.jet=Math.max(0,Math.min(1,(octo.v-30*U)/(170*U)));
+  sq.step(dt);for(const[ld,fs]of[[pod,dolphins],[sail,sails],[sq,squids]]){ld.trail.push({x:ld.x,y:ld.y,h:ld.h,bend:ld.bend||0});if(ld.trail.length>90)ld.trail.shift();
+    for(const d of fs){const q=ld.trail[Math.max(0,ld.trail.length-1-d.lag)];d.x=q.x-Math.sin(q.h)*d.off;d.y=q.y+Math.cos(q.h)*d.off;d.h=q.h;d.bend=q.bend;d.t+=dt*(ld.held?2.2:1)}}
   if(!flyers.length&&R()<dt/10)spawnFlyer();
-  for(let i=flyers.length-1;i>=0;i--){const f=flyers[i];f.a+=dt/1.7;f.x+=Math.cos(f.h)*330*U*dt;f.y+=Math.sin(f.h)*330*U*dt;f.n-=dt;if(f.n<0&&f.a<.9){f.n=.2;rings.push({x:f.x,y:f.y,a:.25,m:42*U})}
-    if(f.a>=1||(X0&&f.x<X0+150*U)){rings.push({x:f.x,y:f.y,a:0,m:95*U,k:1});flyers.splice(i,1)}}
+  for(let i=flyers.length-1;i>=0;i--){const f=flyers[i];f.a+=dt/1.7;if(f.a<0)continue;if(!f.s){f.s=1;rings.push({x:f.x,y:f.y,a:0,m:60*U,k:1})}f.x+=Math.cos(f.h)*330*U*dt;f.y+=Math.sin(f.h)*330*U*dt;f.n-=dt;if(f.n<0&&f.a<.9){f.n=.2;rings.push({x:f.x,y:f.y,a:.25,m:42*U})}
+    if(f.a>=1||(X0&&f.x<X0+150*U)){rings.push({x:f.x,y:f.y,a:0,m:60*U,k:1});flyers.splice(i,1)}}
   for(const j of jellies)j.step(dt);
   for(const k of [...crabs,...lobsters]){k.mt-=dt;if(k.mt<0){k.moving=!k.moving;k.mt=k.moving?rnd(1,3):rnd(2,7);k.v=k.moving?(k.spd||26*U):0}k.step(dt)}
-  const pred=[orca,whale,...dolphins,sail,mola,...sharks,...rays,...turtles];if(scare&&T-scare.t<1.4)pred.push(scare);for(const s of schools)s.step(dt,pred);
+  const pred=[orca,whale,...dolphins,sail,mola,...sharks,...rays,...turtles];if(scare&&T-scare.t<2)pred.push(scare);for(const s of schools)s.step(dt,pred);
   if(R()<dt*WV.ring)rings.push({x:X0+R()*(W-X0),y:R()*H,a:0,m:rnd(40,110)*U});
   const c=ctx;c.setTransform(DPR,0,0,DPR,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.drawImage(bg,0,0,W,H);
-  for(const q of stars)drawStar(c,q);for(const k of crabs)drawCrab(c,k);for(const k of lobsters)drawLobster(c,k);drawOcto(c,octo);
-  for(let i=inks.length-1;i>=0;i--){const k=inks[i];k.a+=dt/5;if(k.a>=1){inks.splice(i,1);continue}const r=(26+120*Math.sqrt(k.a))*U;c.fillStyle='#15121c';c.globalAlpha=(1-k.a)*.7;
-    for(let q=0;q<6;q++){c.beginPath();c.arc(k.x+Math.cos(q*2.1+k.s)*r*.45,k.y+Math.sin(q*1.7+k.s)*r*.45,r*(.42+.12*(q%3)),0,TAU);c.fill()}c.globalAlpha=1}
+  for(const q of stars)drawStar(c,q);for(const k of crabs)drawCrab(c,k);for(const k of lobsters)drawLobster(c,k);
   // 海草
   const GC=['#2f8f5b','#3fae6a','#1f7a55'];c.lineCap='round';c.lineWidth=3*U;
   for(let q=0;q<3;q++){c.beginPath();for(const g of grass){if(g.c!=q)continue;const a=g.a+Math.sin(T*1.1+g.p+g.x*.004)*.35,ex=g.x+Math.cos(a)*g.l,ey=g.y+Math.sin(a)*g.l;c.moveTo(g.x,g.y);c.quadraticCurveTo(g.x+Math.cos(g.a)*g.l*.6,g.y+Math.sin(g.a)*g.l*.6,ex,ey)}c.strokeStyle=GC[q];c.globalAlpha=.8;c.stroke()}
   c.globalAlpha=1;
   // 影子（低解析度畫布，放大後自然柔邊）
   shx.setTransform(.25,0,0,.25,0,0);shx.clearRect(0,0,W,H);shx.globalAlpha=1;
-  for(const r of rays)drawRay(shx,r,true);for(const s of schools)s.draw(shx,true);for(const t of turtles)drawTurtle(shx,t,true);for(const k of sharks)drawShark(shx,k,true);drawOrca(shx,orca,true);drawWhale(shx,whale,true);for(const d of dolphins)drawDolphin(shx,d,true);drawSerpent(shx,eel,true);drawSerpent(shx,snake,true);drawMola(shx,mola,true);drawSailfish(shx,sail,true);for(const j of jellies)drawJelly(shx,j,true);
+  for(const r of rays)drawRay(shx,r,true);for(const s of schools)s.draw(shx,true);for(const t of turtles)drawTurtle(shx,t,true);for(const k of sharks)drawShark(shx,k,true);drawOrca(shx,orca,true);drawWhale(shx,whale,true);for(const d of dolphins)drawDolphin(shx,d,true);drawSerpent(shx,eel,true);drawSerpent(shx,snake,true);drawMola(shx,mola,true);drawSailfish(shx,sail,true);for(const k of sails)drawSailfish(shx,k,true);for(const k of squids)drawSquid(shx,k,true);for(const j of jellies)drawJelly(shx,j,true);
   c.globalAlpha=SHA;c.imageSmoothingQuality='high';c.drawImage(shc,0,0,shc.width*4,shc.height*4);c.globalAlpha=1;
   for(const r of rays)if(!r.manta)drawRay(c,r,false);
   for(const s of schools)s.draw(c,false);
   for(const t of turtles)drawTurtle(c,t,false);
-  drawRay(c,rays[rays.length-1],false);drawSerpent(c,eel,false);drawWhale(c,whale,false);drawMola(c,mola,false);drawSerpent(c,snake,false);for(const k of sharks)drawShark(c,k,false);drawSailfish(c,sail,false);for(const d of dolphins)drawDolphin(c,d,false);drawOrca(c,orca,false);
+  drawRay(c,rays[rays.length-1],false);drawSerpent(c,eel,false);drawWhale(c,whale,false);drawMola(c,mola,false);drawSerpent(c,snake,false);for(const k of sharks)drawShark(c,k,false);for(const k of squids)drawSquid(c,k,false);for(const k of sails)drawSailfish(c,k,false);drawSailfish(c,sail,false);for(const d of dolphins)drawDolphin(c,d,false);drawOrca(c,orca,false);
   for(const j of jellies)drawJelly(c,j,false);
   if(BEACH){edgePath(c,0,true);const g=c.createLinearGradient(X0-WV.reach*U-40*U,0,X0+140*U,0);g.addColorStop(0,'rgba(150,232,236,.55)');g.addColorStop(1,'rgba(150,232,236,0)');c.fillStyle=g;c.fill()}
   c.save();if(BEACH){edgePath(c,0,true);c.clip()}swell(c);c.restore();
@@ -383,8 +385,19 @@ function frame(dt){T+=dt;
   c.globalAlpha=1;for(const f of flyers)drawFlyer(c,f);glow(c)}
 
 // 點擊：水面起漣漪、附近魚群受驚散開（座標為視窗內的 CSS 像素）
-let scare=null;window.ripple=(x,y)=>{if(X0&&x<X0)return;rings.push({x,y,a:0,m:230*U,k:1});scare={x,y,L:170*U,t:T};if(octo&&Math.hypot(octo.x-x,octo.y-y)<280*U)octo.ink=0};addEventListener('mousedown',e=>ripple(e.clientX,e.clientY));
-let last=0;function loop(ts){requestAnimationFrame(loop);if(ts-last<31)return;const dt=Math.min(.06,(ts-last)/1000);last=ts;frame(dt)}
+let scare=null,held=null,hox=0,hoy=0;
+window.ripple=(x,y)=>{if(X0&&x<X0)return;rings.push({x,y,a:0,m:230*U,k:1});scare={x,y,L:270*U,t:T}};
+// 拖曳：按下時抓住游標下最近的生物（魚群與飛魚除外），拖著走，放開後牠從新位置繼續游
+window.grab=(x,y)=>{let best=null,bd=1e9;const all=[...jellies,...crabs,...lobsters,...stars,...rays,...turtles,eel,snake,mola,...sharks,sail,whale,orca];
+  for(const o of all){const d=Math.hypot(o.x-x,o.y-y),r=Math.max(34*U,(o.L||o.r*2)*.45);if(d<r&&d<bd){bd=d;best=o}}
+  for(const[ld,fs]of[[pod,dolphins],[sail,sails],[sq,squids]])for(const d of fs)if(Math.hypot(d.x-x,d.y-y)<d.L*.45){best=ld;break}
+  drop();if(best){held=best;held.held=true;hox=best.x-x;hoy=best.y-y}return !!best};
+window.dragTo=(x,y)=>{if(!held)return;let nx=x+hox,ny=y+hoy;if(X0&&!held.land)nx=Math.max(X0+90*U,nx);if(held.land)nx=Math.min(X0-90*U,nx);held.x=nx;held.y=ny;if(R()<.25)rings.push({x:nx,y:ny,a:.3,m:60*U})};
+window.drop=()=>{if(held){held.held=false;held.ret=false;held.nt=0;held=null}};
+addEventListener('mousedown',e=>{ripple(e.clientX,e.clientY);grab(e.clientX,e.clientY)});addEventListener('mousemove',e=>dragTo(e.clientX,e.clientY));addEventListener('mouseup',drop);
+if(/[?&]auto=1/.test(location.search))setTimeout(()=>{location.search='?auto=1&v='+(1+Math.floor(Math.random()*20))},3600e3);
+const FPS=+(new URLSearchParams(location.search).get('fps'))||30;
+let last=0;function loop(ts){requestAnimationFrame(loop);if(ts-last<1000/FPS-2)return;const dt=Math.min(.06,(ts-last)/1000);last=ts;window.NF=(window.NF||0)+1;frame(dt)}
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(init,300)});
 init();for(let i=0;i<60;i++){for(const s of schools)s.step(.05,[])}requestAnimationFrame(loop);
 </script></body></html>
