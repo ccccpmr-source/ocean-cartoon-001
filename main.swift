@@ -48,7 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         .evaluateJavaScript("ripple(innerWidth*.55,innerHeight*.5)", completionHandler: nil)
                 }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.snapshot(p) }
+            if let code = arg("--eval") {  // 測試用：拍照前執行一段程式並印出結果
+                DispatchQueue.main.asyncAfter(deadline: .now() + (Double(arg("--wait") ?? "") ?? 4) - 0.3) {
+                    (self.windows.first?.contentView as? WKWebView)?.evaluateJavaScript(code) { r, e in
+                        print("eval:", r ?? "nil", e?.localizedDescription ?? "")
+                    }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (Double(arg("--wait") ?? "") ?? 4)) { self.snapshot(p) }
             return
         }
         // 桌布視窗不接收滑鼠，所以用全域監看取得點擊位置，轉給動畫畫漣漪
