@@ -345,7 +345,7 @@ function init(){DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerH
 
 function frame(dt){T+=dt;
   for(const r of rays)r.step(dt);for(const t of turtles)t.step(dt);for(const k of sharks)k.step(dt);orca.step(dt);sail.step(dt);mola.step(dt);eel.step(dt);snake.step(dt);whale.step(dt);pod.step(dt);
-  sq.step(dt);for(const[ld,fs]of[[pod,dolphins],[sail,sails],[sq,squids]]){ld.trail.push({x:ld.x,y:ld.y,h:ld.h,bend:ld.bend||0});if(ld.trail.length>90)ld.trail.shift();
+  sq.step(dt);for(const[ld,fs]of[[pod,dolphins],[sail,sails],[sq,squids]]){if(!ld.held||!ld.trail.length){ld.trail.push({x:ld.x,y:ld.y,h:ld.h,bend:ld.bend||0});if(ld.trail.length>90)ld.trail.shift()}
     for(const d of fs){const q=ld.trail[Math.max(0,ld.trail.length-1-d.lag)];d.x=q.x-Math.sin(q.h)*d.off;d.y=q.y+Math.cos(q.h)*d.off;d.h=q.h;d.bend=q.bend;d.t+=dt*(ld.held?2.2:1)}}
   if(!flyers.length&&R()<dt/10)spawnFlyer();
   for(let i=flyers.length-1;i>=0;i--){const f=flyers[i];f.a+=dt/1.7;if(f.a<0)continue;if(!f.s){f.s=1;rings.push({x:f.x,y:f.y,a:0,m:60*U,k:1})}f.x+=Math.cos(f.h)*330*U*dt;f.y+=Math.sin(f.h)*330*U*dt;f.n-=dt;if(f.n<0&&f.a<.9){f.n=.2;rings.push({x:f.x,y:f.y,a:.25,m:42*U})}
@@ -385,14 +385,16 @@ function frame(dt){T+=dt;
   c.globalAlpha=1;for(const f of flyers)drawFlyer(c,f);glow(c)}
 
 // 點擊：水面起漣漪、附近魚群受驚散開（座標為視窗內的 CSS 像素）
-let scare=null,held=null,hox=0,hoy=0;
+let scare=null,held=null,heldRef=null,hox=0,hoy=0;
 window.ripple=(x,y)=>{if(X0&&x<X0)return;rings.push({x,y,a:0,m:230*U,k:1});scare={x,y,L:270*U,t:T}};
 // 拖曳：按下時抓住游標下最近的生物（魚群與飛魚除外），拖著走，放開後牠從新位置繼續游
-window.grab=(x,y)=>{let best=null,bd=1e9;const all=[...jellies,...crabs,...lobsters,...stars,...rays,...turtles,eel,snake,mola,...sharks,sail,whale,orca];
-  for(const o of all){const d=Math.hypot(o.x-x,o.y-y),r=Math.max(34*U,(o.L||o.r*2)*.45);if(d<r&&d<bd){bd=d;best=o}}
-  for(const[ld,fs]of[[pod,dolphins],[sail,sails],[sq,squids]])for(const d of fs)if(Math.hypot(d.x-x,d.y-y)<d.L*.45){best=ld;break}
-  drop();if(best){held=best;held.held=true;hox=best.x-x;hoy=best.y-y}return !!best};
-window.dragTo=(x,y)=>{if(!held)return;let nx=x+hox,ny=y+hoy;if(X0&&!held.land)nx=Math.max(X0+90*U,nx);if(held.land)nx=Math.min(X0-90*U,nx);held.x=nx;held.y=ny;if(R()<.25)rings.push({x:nx,y:ny,a:.3,m:60*U})};
+window.grab=(x,y)=>{let best=null,ref=null,bd=1e9;const all=[...jellies,...crabs,...lobsters,...stars,...rays,...turtles,eel,snake,mola,...sharks,sail,whale,orca];
+  for(const o of all){const d=Math.hypot(o.x-x,o.y-y),r=Math.max(34*U,(o.L||o.r*2)*.45);if(d<r&&d<bd){bd=d;best=ref=o}}
+  for(const[ld,fs]of[[pod,dolphins],[sail,sails],[sq,squids]])for(const d of fs){const k=Math.hypot(d.x-x,d.y-y);if(ld.trail.length&&k<d.L*.45&&k<bd){bd=k;best=ld;ref=d}}
+  drop();if(best){held=best;heldRef=ref;held.held=true;hox=ref.x-x;hoy=ref.y-y}return !!best};
+// 成群的生物：抓到哪一隻，那一隻就停在游標下，整群（含走過的路線）一起平移
+window.dragTo=(x,y)=>{if(!held)return;let nx=x+hox,ny=y+hoy;if(X0&&!held.land)nx=Math.max(X0+90*U,nx);if(held.land)nx=Math.min(X0-90*U,nx);const dx=nx-heldRef.x,dy=ny-heldRef.y;
+  if(held.trail)for(const q of held.trail){q.x+=dx;q.y+=dy}held.x+=dx;held.y+=dy;if(heldRef!==held){heldRef.x=nx;heldRef.y=ny}if(R()<.25)rings.push({x:nx,y:ny,a:.3,m:60*U})};
 window.drop=()=>{if(held){held.held=false;held.ret=false;held.nt=0;held=null}};
 addEventListener('mousedown',e=>{ripple(e.clientX,e.clientY);grab(e.clientX,e.clientY)});addEventListener('mousemove',e=>dragTo(e.clientX,e.clientY));addEventListener('mouseup',drop);
 if(/[?&]auto=1/.test(location.search))setTimeout(()=>{location.search='?auto=1&v='+(1+Math.floor(Math.random()*20))},3600e3);
