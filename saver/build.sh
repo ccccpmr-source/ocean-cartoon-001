@@ -10,4 +10,6 @@ cp ../ocean.html "$SAVER/Contents/Resources/ocean.html"
 swiftc -O -parse-as-library -emit-library -module-name OceanSaver OceanSaverView.swift \
   -framework ScreenSaver -framework WebKit -o "$SAVER/Contents/MacOS/OceanSaver"
 codesign -s - --force "$SAVER"
+# 系統會把舊版留在記憶體裡繼續用，收掉它，下次啟動才會載入剛裝好的這一版
+killall legacyScreenSaver 2>/dev/null || true
 echo "已安裝：$SAVER"

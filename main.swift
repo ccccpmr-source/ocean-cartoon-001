@@ -6,16 +6,22 @@ import ServiceManagement
 
 let scenes = ["sea": "淺海", "beach": "沙灘", "reef": "珊瑚礁"]
 let tods = ["day": "正午", "dawn": "清晨", "dusk": "黃昏", "night": "月夜"]
-let waves = ["幾乎無浪", "小波浪", "明顯海浪"]
-// 順序必須和 ocean.html 裡的 VARS 一致
-let vars: [(String, String, Int)] = [
-    ("sea","day",1),("sea","day",0),("sea","day",2),("sea","dawn",0),("sea","dawn",1),("sea","dawn",2),
-    ("sea","dusk",0),("sea","dusk",1),("sea","dusk",2),("beach","day",1),("beach","day",2),("beach","day",0),
-    ("beach","dawn",1),("beach","dawn",0),("beach","dusk",1),("beach","dusk",2),("reef","day",1),("reef","dusk",0),
-    ("sea","night",1),("beach","night",0)]
+let waves = ["幾乎無浪", "小波浪", "明顯海浪", "巨浪"]
+let weathers = [("", "晴天"), ("rain", "下雨天"), ("typhoon", "颱風天")]
+// 順序必須和 ocean.html 裡的 VARS 一致（第 4 欄是天氣）
+let vars: [(String, String, Int, String)] = [
+    ("sea","day",1,""),("sea","day",0,""),("sea","day",2,""),("sea","dawn",0,""),("sea","dawn",1,""),("sea","dawn",2,""),
+    ("sea","dusk",0,""),("sea","dusk",1,""),("sea","dusk",2,""),("beach","day",1,""),("beach","day",2,""),("beach","day",0,""),
+    ("beach","dawn",1,""),("beach","dawn",0,""),("beach","dusk",1,""),("beach","dusk",2,""),("reef","day",1,""),("reef","dusk",0,""),
+    ("sea","night",1,""),("beach","night",0,""),
+    ("sea","day",1,"rain"),("sea","day",0,"rain"),("sea","dawn",1,"rain"),("sea","dusk",1,"rain"),("sea","night",1,"rain"),
+    ("beach","day",1,"rain"),("beach","day",2,"rain"),("beach","dawn",0,"rain"),("beach","dusk",1,"rain"),("reef","day",1,"rain"),
+    ("sea","day",3,"typhoon"),("sea","dawn",3,"typhoon"),("sea","dusk",3,"typhoon"),("beach","day",3,"typhoon"),("beach","dawn",3,"typhoon"),
+    ("beach","dusk",3,"typhoon"),("reef","day",3,"typhoon"),("reef","dusk",3,"typhoon"),("sea","night",3,"typhoon"),("beach","night",3,"typhoon")]
 func vname(_ i: Int) -> String {
     let v = vars[i - 1]
-    return String(format: "%02d　", i) + scenes[v.0]! + "・" + tods[v.1]! + "・" + waves[v.2]
+    let w = weathers.first { $0.0 == v.3 }!
+    return String(format: "%02d　", i) + scenes[v.0]! + "・" + tods[v.1]! + "・" + waves[v.2] + (v.3.isEmpty ? "" : "・" + w.1)
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -25,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var hourlyItem: NSMenuItem!
     var hourly: Timer?
     var varItems: [NSMenuItem] = []
+    var groupItems: [NSMenuItem] = []
     let args = CommandLine.arguments
     func arg(_ k: String) -> String? {
         if let i = args.firstIndex(of: k), i + 1 < args.count { return args[i + 1] }
@@ -33,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var variant: Int {
         if let a = arg("--variant"), let n = Int(a) { return n }
         let n = UserDefaults.standard.integer(forKey: "variant")
-        return (1...20).contains(n) ? n : 1
+        return (1...vars.count).contains(n) ? n : 1
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -73,12 +80,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         head.isEnabled = false
         m.addItem(head)
         m.addItem(.separator())
-        for i in 1...20 {
-            let it = NSMenuItem(title: vname(i), action: #selector(pick(_:)), keyEquivalent: "")
-            it.target = self
-            it.tag = i
-            m.addItem(it)
-            varItems.append(it)
+        // 版本依天氣分成子選單：晴天、下雨天、颱風天
+        for (key, title) in weathers {
+            let ids = (1...vars.count).filter { vars[$0 - 1].3 == key }
+            guard let a = ids.first, let b = ids.last else { continue }
+            let sub = NSMenu()
+            for i in ids {
+                let it = NSMenuItem(title: vname(i), action: #selector(pick(_:)), keyEquivalent: "")
+                it.target = self
+                it.tag = i
+                sub.addItem(it)
+                varItems.append(it)
+            }
+            let g = NSMenuItem(title: String(format: "%@（%02d–%02d）", title, a, b), action: nil, keyEquivalent: "")
+            g.submenu = sub
+            m.addItem(g)
+            groupItems.append(g)
         }
         m.addItem(.separator())
         let re = NSMenuItem(title: "重新產生場景", action: #selector(build), keyEquivalent: "")
@@ -106,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hourlyItem.state = UserDefaults.standard.bool(forKey: "hourlyOff") ? .off : .on
         let v = variant
         for it in varItems { it.state = it.tag == v ? .on : .off }
+        for g in groupItems { g.state = g.submenu?.items.contains { $0.tag == v } == true ? .on : .off }
     }
 
     @objc func pick(_ s: NSMenuItem) {
@@ -117,8 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 每小時換成另一個隨機版本（選單可關）
     func rotate() {
         if UserDefaults.standard.bool(forKey: "hourlyOff") { return }
-        var n = Int.random(in: 1...20)
-        while n == variant { n = Int.random(in: 1...20) }
+        var n = Int.random(in: 1...vars.count)
+        while n == variant { n = Int.random(in: 1...vars.count) }
         UserDefaults.standard.set(n, forKey: "variant")
         build()
         refresh()
@@ -156,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             v.loadFileURL(comp.url!, allowingReadAccessTo: html.deletingLastPathComponent())
             w.contentView = v
             w.setFrame(s.frame, display: true)
+            if arg("--snapshot") != nil { w.alphaValue = 0 }  // 測試拍照時視窗全透明，不蓋住使用者的桌面
             w.orderFront(nil)
             windows.append(w)
         }
