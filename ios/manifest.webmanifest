@@ -1,0 +1,15 @@
+{
+  "name": "海洋 卡通風格001",
+  "short_name": "海洋",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#2aa7bd",
+  "theme_color": "#2aa7bd",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

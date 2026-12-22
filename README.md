@@ -60,6 +60,10 @@ macOS 動態桌布：從正上方往下看的卡通風淺海，有一隻虎鯨�
 
 會安裝到 `~/Library/Screen Savers/海洋 卡通風格001.saver`，每次啟動隨機播放 40 個版本之一。安裝後到「系統設定 → 螢幕保護程式」選「海洋 卡通風格001」。
 
+## iPhone／iPad
+
+用 Safari 開 <https://ccccpmr-source.github.io/ocean-cartoon-001/>，按「分享」→「加入主畫面」，就能全螢幕執行，離線也能用。右下角按鈕可選版本、把畫面存成桌布圖片。檔案在 `ios/`；更新 `ocean.html` 或 `ios/` 後，到 GitHub Actions 手動執行「發布 iPhone／iPad 版」。
+
 ## 檔案
 
 | 檔案 | 用途 |

@@ -236,7 +236,7 @@ function flush(shadow){if(!nI)return;const{P,u}=PR.spr;gl.useProgram(P);gl.bindV
 function render(){if(gl.isContextLost())return;const use=k=>{const q=PR[k];gl.useProgram(q.P);if(q.u.T)gl.uniform1f(q.u.T,T);return q.u},quad=k=>{const u=use(k);gl.bindVertexArray(PR.none);return u};
   gl.disable(gl.BLEND);quad('sea');gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.enable(gl.BLEND);use('spr');
   stars.forEach((q,i)=>put('star'+i,{...q,t:T+q.p},{L:q.r,h:q.a+Math.sin(T*.25+q.p)*.3,alt:4*U}));
-  for(const[id,l]of[['crab',crabs],['lob',lobsters]])for(const k of l){k.mv=(k.mv||0)+((k.moving?1:0)-(k.mv||0))*.2;put(id+'0',k,{b:id+'1',mix:k.mv,alt:4*U,lit:k.land?.5:1})}flush(true);
+  for(const[id,l]of[['crab',crabs],['lob',lobsters]])for(const k of l){put(id+'0',k,{b:id+'1',mix:k.mv||0,alt:4*U,lit:k.land?.5:1})}flush(true);
   use('grass');gl.bindVertexArray(PR.vg.a);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,14,nGrass);
   const ray=i=>{const r=rays[i];put('ray'+i,r,{ys:1+.163*Math.sin(r.t*r.flap)})};
   ray(0);ray(1);schools.forEach((s,i)=>{for(const f of s.f)put('fish'+i,f,{L:s.size*f.sc,h:Math.atan2(f.vy,f.vx),ph:f.ph,alt:13*U})});for(const t of turtles)put('turtle',t);
@@ -565,7 +565,7 @@ function frame(dt){T+=dt;
   for(let i=flyers.length-1;i>=0;i--){const f=flyers[i];f.a+=dt/1.7;if(f.a<0)continue;if(!f.s){f.s=1;rings.push({x:f.x,y:f.y,a:0,m:60*U,k:1})}f.x+=Math.cos(f.h)*330*U*dt;f.y+=Math.sin(f.h)*330*U*dt;f.n-=dt;if(f.n<0&&f.a<.9){f.n=.2;rings.push({x:f.x,y:f.y,a:.25,m:42*U})}
     if(f.a>=1||(X0&&f.x<X0+150*U)){rings.push({x:f.x,y:f.y,a:0,m:60*U,k:1});flyers.splice(i,1)}}
   for(const j of jellies)j.step(dt);
-  for(const k of [...crabs,...lobsters]){k.mt-=dt;if(k.mt<0){k.moving=!k.moving;k.mt=k.moving?rnd(1,3):rnd(2,7);k.v=k.moving?(k.spd||26*U):0}k.step(dt)}
+  for(const k of [...crabs,...lobsters]){k.mt-=dt;if(k.mt<0){k.moving=!k.moving;k.mt=k.moving?rnd(1,3):rnd(2,7);k.v=k.moving?(k.spd||26*U):0}k.mv=(k.mv||0)+((k.moving?1:0)-(k.mv||0))*.2;k.step(dt)}
   const pred=[orca,whale,...dolphins,sail,mola,pin,...sharks,...rays,...turtles];if(scare&&T-scare.t<2)pred.push(scare);for(const s of schools)s.step(dt,pred);
   if(R()<dt*WV.ring)rings.push({x:X0+R()*(W-X0),y:R()*H,a:0,m:rnd(40,110)*U});
   rain(dt);for(let i=rings.length-1;i>=0;i--)if((rings[i].a+=dt*.3)>=1)rings.splice(i,1);
