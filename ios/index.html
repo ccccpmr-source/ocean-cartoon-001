@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>海洋 卡通風格001</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="海洋">
+<meta name="theme-color" content="#2aa7bd">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--st:env(safe-area-inset-top);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left)}
+html,body{margin:0;height:100%;overflow:hidden;background:#2aa7bd;font:16px/1.4 -apple-system,"PingFang TC",sans-serif;-webkit-text-size-adjust:100%}
+iframe{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;border:0}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#fab{position:fixed;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 14px);width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(6,40,60,.6);color:#fff;padding:0;display:grid;place-items:center;transition:opacity .6s}
+#fab.dim{opacity:.14}
+#back{position:fixed;inset:0}
+.card{position:fixed;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px);box-sizing:border-box;width:min(360px,100% - var(--sl) - var(--sr) - 20px);background:rgba(8,36,54,.95);color:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+/* 寬螢幕（含折疊機展開）時面板只佔右半邊，不跨過中央 */
+@media (min-width:600px){.card{width:min(360px,50% - var(--sr) - 14px)}}
+#panel{max-height:calc(100% - var(--st) - var(--sb) - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 14px 14px}
+header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#08243a;margin:0 -14px;padding:8px 8px 8px 14px;z-index:1}
+h1{font-size:17px;margin:0}
+h2{font-size:14px;margin:16px 0 8px;color:#bfe9f2}
+.x{width:44px;height:44px;border:0;background:none;font-size:22px;flex:none}
+label{display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:1px solid rgba(255,255,255,.15)}
+input[type=checkbox]{width:24px;height:24px;accent-color:#2fc4d9;margin:0 4px}
+#save{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:#ffd447;color:#10242f;font-weight:600}
+#save:disabled{opacity:.55}
+p{font-size:13px;margin:8px 0 0;color:#d5eef4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px}
+.grid button{min-height:52px;padding:6px 8px;text-align:left;font-size:14px;border:2px solid transparent;border-radius:10px;background:rgba(255,255,255,.12)}
+.grid small{display:block;font-size:12px;color:#bfe9f2}
+.grid button[aria-pressed=true]{border-color:#ffd447;background:rgba(255,212,71,.22)}
+#hint{display:flex;gap:4px;align-items:center;padding:8px 6px 8px 14px;bottom:calc(var(--sb) + 72px);font-size:14px}
+#hint span{flex:1}
+</style>
+</head>
+<body>
+<iframe id="sea" title="海洋動畫"></iframe>
+<button id="fab" aria-label="開啟設定">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0"/></svg>
+</button>
+<div id="hint" class="card" hidden>
+  <span>想要全螢幕：按 Safari 的「分享」（沒看到就先按「⋯」）→「加入主畫面」。</span>
+  <button class="x" id="hintX" aria-label="關閉提示">✕</button>
+</div>
+<div id="back" hidden></div>
+<div id="panel" class="card" role="dialog" aria-label="設定" hidden>
+  <header><h1>海洋 卡通風格001</h1><button class="x" id="close" aria-label="關閉設定">✕</button></header>
+  <label>每小時自動換<input type="checkbox" id="auto"></label>
+  <label id="wakeRow">螢幕保持亮著<input type="checkbox" id="wake"></label>
+  <button id="save" disabled>準備圖片中…</button>
+  <p>存好後到「照片」打開圖片 → 分享 →「用作桌布」。iPhone Duo 請在內、外螢幕各存一張。</p>
+  <div id="list"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id),sea=$('sea'),fab=$('fab'),panel=$('panel'),back=$('back'),save=$('save'),hint=$('hint');
+const get=(k,d)=>localStorage.getItem('ocean.'+k)??d,set=(k,v)=>localStorage.setItem('ocean.'+k,v);
+const HOUR=3600e3;
+let count=40,v=+get('v',1)||1,since=+get('since',0)||Date.now(),shot=null,shotTimer,dimTimer;
+
+// 版本
+function mark(){for(const b of $('list').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.v===v)}
+function show(n){v=n;since=Date.now();set('v',v);set('since',since);stale();mark();sea.contentWindow.location.replace('ocean.html?v='+v)}
+const other=()=>{const n=1+Math.floor(Math.random()*(count-1));return n<v?n:n+1};
+const due=()=>$('auto').checked&&Date.now()-since>=HOUR;
+function tick(){if(!document.hidden&&due())show(other())}
+
+function buildList(VARS){
+  count=VARS.length;
+  const S={sea:'淺海',beach:'沙灘',reef:'珊瑚礁'},T={day:'正午',dawn:'清晨',dusk:'黃昏',night:'月夜'},W=['幾乎無浪','小波浪','明顯海浪','巨浪'];
+  for(const[wx,name]of[['','晴天'],['rain','下雨天'],['typhoon','颱風天']]){
+    const h=document.createElement('h2'),g=document.createElement('div');h.textContent=name;g.className='grid';
+    VARS.forEach(([s,t,w,x],i)=>{if(x!==wx)return;
+      const b=document.createElement('button'),sm=document.createElement('small');b.dataset.v=i+1;sm.textContent=W[w];
+      b.append(S[s]+'・'+T[t],sm);b.onclick=()=>{show(i+1);close()};g.append(b)});
+    $('list').append(h,g);
+  }
+  mark();
+}
+
+sea.addEventListener('load',()=>{
+  const w=sea.contentWindow;if(!w.VARS)return;
+  if(!$('list').firstChild)buildList(w.VARS);
+  w.addEventListener('pointerdown',()=>{wakeFab();lock()},{passive:true,capture:true});
+  if(!panel.hidden)prepare(100);
+});
+
+// 桌布圖片：iOS 的分享必須緊接著手指點擊，所以打開面板時就先拍好
+function stale(){shot=null;clearTimeout(shotTimer);save.disabled=true;save.textContent='準備圖片中…'}
+function prepare(delay){
+  stale();
+  shotTimer=setTimeout(async()=>{
+    const n=v,blob=await sea.contentWindow.snap?.();
+    if(!blob||n!==v)return;
+    shot=new File([blob],'海洋-'+String(n).padStart(2,'0')+'.png',{type:'image/png'});
+    save.disabled=false;save.textContent='存成桌布圖片';
+  },delay);
+}
+function download(file){
+  const a=document.createElement('a'),u=URL.createObjectURL(file);a.href=u;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60e3);
+}
+save.onclick=()=>{
+  const file=shot;if(!file)return;
+  if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')download(file)});
+  else download(file);
+};
+
+// 面板與浮動按鈕
+function wakeFab(){fab.classList.remove('dim');clearTimeout(dimTimer);dimTimer=setTimeout(()=>fab.classList.add('dim'),4000)}
+function open(){panel.hidden=back.hidden=false;fab.hidden=hint.hidden=true;panel.scrollTop=0;prepare(0)}
+function close(){panel.hidden=back.hidden=true;fab.hidden=false;wakeFab()}
+fab.onclick=open;$('close').onclick=close;back.onclick=close;
+addEventListener('resize',()=>{if(!panel.hidden)prepare(700)});
+
+// 螢幕保持亮著
+let wl=null,asking=false;
+async function lock(){
+  if(!$('wake').checked||wl||asking||document.hidden||!navigator.wakeLock)return;
+  asking=true;
+  try{const l=await navigator.wakeLock.request('screen');wl=l;l.addEventListener('release',()=>{if(wl===l)wl=null});if(!$('wake').checked)unlock()}catch(e){}
+  asking=false;
+}
+function unlock(){wl?.release();wl=null}
+$('wakeRow').hidden=!navigator.wakeLock;
+$('wake').checked=get('wake','0')==='1';
+$('wake').onchange=e=>{set('wake',e.target.checked?'1':'0');e.target.checked?lock():unlock()};
+
+$('auto').checked=get('auto','1')==='1';
+$('auto').onchange=e=>{set('auto',e.target.checked?'1':'0');since=Date.now();set('since',since)};
+document.addEventListener('visibilitychange',()=>{tick();lock()});
+setInterval(tick,60e3);
+
+// 只在 iPhone／iPad 的 Safari、還沒加入主畫面時提示一次
+if(navigator.standalone===false&&!get('hint')){hint.hidden=false}
+$('hintX').onclick=()=>{hint.hidden=true;set('hint','1')};
+
+if(due())v=other(),since=Date.now();
+set('v',v);set('since',since);
+sea.src='ocean.html?v='+v;
+wakeFab();lock();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
