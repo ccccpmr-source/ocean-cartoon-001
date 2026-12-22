@@ -211,7 +211,7 @@ function bakeAtlas(){const Q=[],add=(id,fn,o,x0,x1,yh,n,w,wave,bend)=>Q.push({id
   for(const[id,fn,o,x0,x1,yh,w0,w1]of[['crab',drawCrab,crabs[0],-1.15,1.35,1.4,2,14],['lob',drawLobster,lobsters[0],-1.05,1.75,.8,1.3,12]]){add(id+'0',fn,{...o,moving:false},x0,x1,yh,16,w0);add(id+'1',fn,{...o,moving:true},x0,x1,yh,16,w1)}
   stars.forEach((q,i)=>add('star'+i,drawStar,q,-1.2,1.2,1.2,16,1.1));schools.forEach((s,i)=>add('fish'+i,drawFish,{L:s.size*1.18,col:s.col,back:s.back,slim:s.slim},-.86,.56,.3,1,1,[0,s.slim?.09:.2,2,1.6]));
   add('flyer',drawFlyer,{L:52*U*ZS},-.72,.55,.68,8);
-  const pad=14,Z=Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE));let K=Math.max(1.5,DPR),cells,h;
+  const pad=14,Z=4096;let K=Math.max(1.5,DPR),cells,h;
   for(;;K*=.9){cells=[];for(const q of Q){const w=Math.ceil((q.x1-q.x0)*q.L*K)+2*pad,hh=Math.ceil(2*q.yh*q.L*K)+2*pad;for(let i=0;i<q.n;i++)cells.push({q,i,w,h:hh})}
     cells.sort((a,b)=>b.h-a.h);let x=0,y=0,row=0;for(const c of cells){if(x+c.w>Z){x=0;y+=row;row=0}c.x=x;c.y=y;x+=c.w;row=Math.max(row,c.h)}h=y+row;if(h<=Z&&cells.every(c=>c.w<=Z))break}
   const cv2=document.createElement('canvas');cv2.width=Z;cv2.height=h;const c=cv2.getContext('2d');SP={};
@@ -590,6 +590,6 @@ if(AUTO)setTimeout(()=>{location.search='?auto=1&v='+(1+Math.floor(Math.random()
 const FPS=+(new URLSearchParams(location.search).get('fps'))||30;
 // 畫完先睡到下一格前再排進螢幕更新，喚醒次數減半；視窗被完全蓋住時系統會自動停掉更新
 let last=0;function loop(ts){if(ts-last<1000/FPS-2){requestAnimationFrame(loop);return}setTimeout(()=>requestAnimationFrame(loop),1000/FPS-12);const dt=Math.min(.06,(ts-last)/1000);last=ts;window.NF=(window.NF||0)+1;frame(dt)}
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>gl.isContextLost()||init(),300)});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(init,300)});
 init();for(let i=0;i<60;i++){for(const s of schools)s.step(.05,[])}requestAnimationFrame(loop);
 </script></body></html>
