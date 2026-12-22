@@ -1,6 +1,6 @@
 # 海洋 卡通風格001
 
-macOS 動態桌布與螢幕保護程式。動畫本體是單檔 `ocean.html`（Canvas 2D），`main.swift` 把它鋪成桌布，`saver/` 是螢幕保護程式。`main.swift` 裡的 `vars` 清單順序必須和 `ocean.html` 的 `VARS` 一致。
+macOS 動態桌布與螢幕保護程式。動畫本體是單檔 `ocean.html`（WebGL2；生物用 Canvas 2D 烘成圖集，每幀只送位置與相位給著色器），`main.swift` 把它鋪成桌布，`saver/` 是螢幕保護程式。`main.swift` 裡的 `vars` 清單順序必須和 `ocean.html` 的 `VARS` 一致。
 
 ## Code Review Rules
 
