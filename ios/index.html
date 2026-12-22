@@ -63,11 +63,11 @@ p{font-size:13px;margin:8px 0 0;color:#d5eef4}
 const $=id=>document.getElementById(id),sea=$('sea'),fab=$('fab'),panel=$('panel'),back=$('back'),save=$('save'),hint=$('hint');
 const get=(k,d)=>localStorage.getItem('ocean.'+k)??d,set=(k,v)=>localStorage.setItem('ocean.'+k,v);
 const HOUR=3600e3;
-let count=40,v=+get('v',1)||1,since=+get('since',0)||Date.now(),shot=null,shotTimer,dimTimer;
+let count=40,v=+get('v',1)||1,since=+get('since',0)||Date.now(),shot=null,shotTimer,dimTimer,ready=false,turned=0;
 
 // 版本
 function mark(){for(const b of $('list').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.v===v)}
-function show(n){v=n;since=Date.now();set('v',v);set('since',since);stale();mark();sea.contentWindow.location.replace('ocean.html?v='+v)}
+function show(n){v=n;since=Date.now();set('v',v);set('since',since);ready=false;stale();mark();sea.contentWindow.location.replace('ocean.html?v='+v)}
 const other=()=>{const n=1+Math.floor(Math.random()*(count-1));return n<v?n:n+1};
 const due=()=>$('auto').checked&&Date.now()-since>=HOUR;
 function tick(){if(!document.hidden&&due())show(other())}
@@ -87,6 +87,7 @@ function buildList(VARS){
 
 sea.addEventListener('load',()=>{
   const w=sea.contentWindow;if(!w.VARS)return;
+  ready=true;
   if(!$('list').firstChild)buildList(w.VARS);
   w.addEventListener('pointerdown',()=>{wakeFab();lock()},{passive:true,capture:true});
   if(!panel.hidden)prepare(100);
@@ -95,10 +96,10 @@ sea.addEventListener('load',()=>{
 // 桌布圖片：iOS 的分享必須緊接著手指點擊，所以打開面板時就先拍好
 function stale(){shot=null;clearTimeout(shotTimer);save.disabled=true;save.textContent='準備圖片中…'}
 function prepare(delay){
-  stale();
+  stale();if(!ready)return;  // 新版本還沒載入完：等 load 事件再拍，免得拍到舊畫面
   shotTimer=setTimeout(async()=>{
-    const n=v,blob=await sea.contentWindow.snap?.();
-    if(!blob||n!==v)return;
+    const n=v,t=turned,blob=await sea.contentWindow.snap?.();
+    if(!blob||n!==v||!ready||t!==turned)return;
     shot=new File([blob],'海洋-'+String(n).padStart(2,'0')+'.png',{type:'image/png'});
     save.disabled=false;save.textContent='存成桌布圖片';
   },delay);
@@ -114,10 +115,11 @@ save.onclick=()=>{
 
 // 面板與浮動按鈕
 function wakeFab(){fab.classList.remove('dim');clearTimeout(dimTimer);dimTimer=setTimeout(()=>fab.classList.add('dim'),4000)}
-function open(){panel.hidden=back.hidden=false;fab.hidden=hint.hidden=true;panel.scrollTop=0;prepare(0)}
+function open(){panel.hidden=back.hidden=false;fab.hidden=hint.hidden=true;panel.scrollTop=0;prepare(Math.max(0,turned+700-Date.now()))}
 function close(){panel.hidden=back.hidden=true;fab.hidden=false;wakeFab()}
 fab.onclick=open;$('close').onclick=close;back.onclick=close;
-addEventListener('resize',()=>{if(!panel.hidden)prepare(700)});
+// 旋轉或折疊後，動畫約 0.3 秒才照新尺寸重建，等它好了再拍
+addEventListener('resize',()=>{turned=Date.now();stale();if(!panel.hidden)prepare(700)});
 
 // 螢幕保持亮著
 let wl=null,asking=false;
