@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             groupItems.append(g)
         }
         m.addItem(.separator())
-        let re = NSMenuItem(title: "重新產生場景", action: #selector(build), keyEquivalent: "")
+        let re = NSMenuItem(title: "重新產生場景", action: #selector(load), keyEquivalent: "")
         re.target = self
         m.addItem(re)
         loginItem = NSMenuItem(title: "登入時自動啟動", action: #selector(toggleLogin), keyEquivalent: "")
@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func pick(_ s: NSMenuItem) {
         UserDefaults.standard.set(s.tag, forKey: "variant")
-        build()
+        load()
         refresh()
     }
 
@@ -138,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var n = Int.random(in: 1...vars.count)
         while n == variant { n = Int.random(in: 1...vars.count) }
         UserDefaults.standard.set(n, forKey: "variant")
-        build()
+        load()
         refresh()
     }
 
@@ -155,11 +155,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func build() {
-        windows.forEach { $0.orderOut(nil) }
+        windows.forEach { $0.contentView = nil; $0.close() }
         windows.removeAll()
-        let html = Bundle.main.url(forResource: "ocean", withExtension: "html")!
-        var comp = URLComponents(url: html, resolvingAgainstBaseURL: false)!
-        comp.queryItems = [URLQueryItem(name: "v", value: "\(variant)")]
         for s in NSScreen.screens {
             let w = NSWindow(contentRect: s.frame, styleMask: .borderless, backing: .buffered, defer: false)
             // 比系統桌布高一層、比桌面圖示低
@@ -171,12 +168,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             w.isReleasedWhenClosed = false
             let v = WKWebView(frame: NSRect(origin: .zero, size: s.frame.size))
             v.autoresizingMask = [.width, .height]
-            v.loadFileURL(comp.url!, allowingReadAccessTo: html.deletingLastPathComponent())
             w.contentView = v
             w.setFrame(s.frame, display: true)
             if arg("--snapshot") != nil { w.alphaValue = 0 }  // 測試拍照時視窗全透明，不蓋住使用者的桌面
             w.orderFront(nil)
             windows.append(w)
+        }
+        load()
+    }
+
+    /// 換版本只在原本的視窗裡重新載入。每次都重建視窗的話，舊動畫的程序可能留著不走，每小時多積一份
+    @objc func load() {
+        let html = Bundle.main.url(forResource: "ocean", withExtension: "html")!
+        var comp = URLComponents(url: html, resolvingAgainstBaseURL: false)!
+        comp.queryItems = [URLQueryItem(name: "v", value: "\(variant)")]
+        for w in windows {
+            (w.contentView as? WKWebView)?.loadFileURL(comp.url!, allowingReadAccessTo: html.deletingLastPathComponent())
         }
     }
 
