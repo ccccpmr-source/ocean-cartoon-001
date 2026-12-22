@@ -235,7 +235,7 @@ function flush(shadow){if(!nI)return;const{P,u}=PR.spr;gl.useProgram(P);gl.bindV
   for(const s of shadow?[1,0]:[0]){gl.uniform1f(u.shd,s);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,58,nI)}nI=0}
 function render(){if(gl.isContextLost())return;const use=k=>{const q=PR[k];gl.useProgram(q.P);if(q.u.T)gl.uniform1f(q.u.T,T);return q.u},quad=k=>{const u=use(k);gl.bindVertexArray(PR.none);return u};
   gl.disable(gl.BLEND);quad('sea');gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.enable(gl.BLEND);use('spr');
-  stars.forEach((q,i)=>put('star'+i,q,{L:q.r,h:q.a+Math.sin(T*.25+q.p)*.3,alt:4*U}));
+  stars.forEach((q,i)=>put('star'+i,{...q,t:T+q.p},{L:q.r,h:q.a+Math.sin(T*.25+q.p)*.3,alt:4*U}));
   for(const[id,l]of[['crab',crabs],['lob',lobsters]])for(const k of l){k.mv=(k.mv||0)+((k.moving?1:0)-(k.mv||0))*.2;put(id+'0',k,{b:id+'1',mix:k.mv,alt:4*U,lit:k.land?.5:1})}flush(true);
   use('grass');gl.bindVertexArray(PR.vg.a);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,14,nGrass);
   const ray=i=>{const r=rays[i];put('ray'+i,r,{ys:1+.163*Math.sin(r.t*r.flap)})};
@@ -590,6 +590,6 @@ if(AUTO)setTimeout(()=>{location.search='?auto=1&v='+(1+Math.floor(Math.random()
 const FPS=+(new URLSearchParams(location.search).get('fps'))||30;
 // 畫完先睡到下一格前再排進螢幕更新，喚醒次數減半；視窗被完全蓋住時系統會自動停掉更新
 let last=0;function loop(ts){if(ts-last<1000/FPS-2){requestAnimationFrame(loop);return}setTimeout(()=>requestAnimationFrame(loop),1000/FPS-12);const dt=Math.min(.06,(ts-last)/1000);last=ts;window.NF=(window.NF||0)+1;frame(dt)}
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(init,300)});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>gl.isContextLost()||init(),300)});
 init();for(let i=0;i<60;i++){for(const s of schools)s.step(.05,[])}requestAnimationFrame(loop);
 </script></body></html>
